@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Safety contact invite — Bryndis</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <!-- The token is in this page's URL; never send it to another site. -->
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#1F4332" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231F4332'/%3E%3Cpath d='M30 28 L30 72 Q30 78 36 78 L60 78 Q75 78 75 64 Q75 54 66 50 Q72 47 72 38 Q72 28 58 28 Z M42 39 L56 39 Q60 39 60 43 Q60 47 56 47 L42 47 Z M42 57 L58 57 Q63 57 63 62 Q63 67 58 67 L42 67 Z' fill='%23F5EFE4'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..600,30..100&family=Nunito:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .invite-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
+    .invite-actions .btn[disabled] { opacity: 0.6; cursor: progress; }
+    .invite-note { margin-top: 1.5rem; font-size: 0.95rem; opacity: 0.8; max-width: 60ch; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="index.html">
+      <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
+        <rect width="100" height="100" rx="22" fill="#1F4332"/>
+        <path d="M30 28 L30 72 Q30 78 36 78 L60 78 Q75 78 75 64 Q75 54 66 50 Q72 47 72 38 Q72 28 58 28 Z M42 39 L56 39 Q60 39 60 43 Q60 47 56 47 L42 47 Z M42 57 L58 57 Q63 57 63 62 Q63 67 58 67 L42 67 Z" fill="#F5EFE4"/>
+      </svg>
+      Bryndis
+    </a>
+  </div>
+</header>
+
+<main>
+  <header class="page-header">
+    <div class="wrap-narrow" aria-live="polite">
+      <span class="eyebrow">Safety contact</span>
+      <h1 id="title">Checking your invite…</h1>
+      <p class="lede" id="lede"></p>
+
+      <div class="invite-actions">
+        <button class="btn btn-primary" id="confirm" type="button" hidden>Confirm</button>
+        <button class="btn btn-ghost" id="stop" type="button" hidden>Stop all Bryndis texts to this number</button>
+      </div>
+
+      <p class="invite-note" id="note"></p>
+    </div>
+  </header>
+</main>
+
+<script>
+  // Loading this page never changes anything: only a button press confirms or stops. The token
+  // goes in a POST body, not a URL, so it stays out of request logs.
+  // See supabase/functions/contact-invite in the app repo.
+  const API = 'https://twvsfmphdernipvcmqek.supabase.co/functions/v1/contact-invite';
+  const token = new URLSearchParams(location.search).get('t') || '';
+
+  const el = (id) => document.getElementById(id);
+  const title = el('title'), lede = el('lede'), note = el('note');
+  const confirmBtn = el('confirm'), stopBtn = el('stop');
+  let lastAction = null;
+
+  function show(v) {
+    const name = v && v.name;
+    const them = name || 'they';
+    const s = name ? 's' : '';
+    confirmBtn.hidden = true;
+    confirmBtn.textContent = 'Confirm';
+    stopBtn.hidden = !(v && v.stoppable) || (v && v.state === 'opted_out');
+    note.textContent = '';
+    const state = v ? v.state : 'error';
+
+    if (state === 'pending') {
+      title.textContent = (name || 'Someone') + ' added you as a safety contact';
+      lede.textContent = 'If ' + them + ' ever need' + s + ' help, Bryndis will text you their location. ' +
+        'You don\u2019t need the app. Confirm to let ' + (name || 'them') + ' know you\u2019ll get these texts.';
+      confirmBtn.hidden = false;
+      note.textContent = 'Stopping turns off every Bryndis text to your number, from anyone who added you.';
+    } else if (state === 'confirmed') {
+      title.textContent = 'You\u2019re confirmed';
+      lede.textContent = 'If ' + them + ' need' + s + ' help, you\u2019ll get a text from Bryndis with their location. ' +
+        'If it\u2019s urgent and you can\u2019t reach them, call 000.';
+      note.textContent = 'Changed your mind? You can stop Bryndis texts to your number at any time from this page.';
+    } else if (state === 'opted_out') {
+      title.textContent = 'You won\u2019t get texts from Bryndis';
+      lede.textContent = 'We\u2019ve stopped all Bryndis texts to your number, from everyone who added you.';
+      if (v.canConfirm) {
+        confirmBtn.hidden = false;
+        confirmBtn.textContent = name ? 'Start texts from ' + name + ' again' : 'Start these texts again';
+        note.textContent = 'Starting again covers ' + (name || 'this person') + ' only. Anyone else who added you would need to invite you again.';
+      } else if (v.startNumber) {
+        note.textContent = 'To start texts again, text START to ' + v.startNumber + ' from this phone.';
+      }
+    } else if (state === 'expired') {
+      title.textContent = 'This link has expired';
+      lede.textContent = (name || 'The person who added you') + ' can resend the invite from the Bryndis app, and the new text will have a fresh link.';
+      if (lastAction === 'stop' && !(v && v.stoppable)) {
+        note.textContent = 'We couldn\u2019t find this invite. If you keep getting texts you didn\u2019t ask for, email support@bryndis.com.au.';
+      } else if (v && v.stoppable) {
+        note.textContent = 'Don\u2019t want texts from Bryndis? You can still stop them here.';
+      }
+    } else {
+      title.textContent = 'Something went wrong';
+      lede.textContent = 'We couldn\u2019t load your invite. Check your connection and try again in a minute.';
+      stopBtn.hidden = true;
+    }
+  }
+
+  async function call(action) {
+    const res = await fetch(API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ t: token, action }),
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+    });
+    if (!res.ok) throw new Error('http_' + res.status);
+    return res.json();
+  }
+
+  async function act(action) {
+    lastAction = action;
+    confirmBtn.disabled = stopBtn.disabled = true;
+    try {
+      show(await call(action));
+    } catch {
+      show(null);
+    } finally {
+      confirmBtn.disabled = stopBtn.disabled = false;
+    }
+  }
+
+  confirmBtn.addEventListener('click', () => act('confirm'));
+  stopBtn.addEventListener('click', () => act('stop'));
+
+  if (!token) {
+    show({ state: 'expired', stoppable: false });
+  } else {
+    act('view').then(() => { lastAction = null; });
+  }
+</script>
+
+</body>
+</html>
