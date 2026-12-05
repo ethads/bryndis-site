@@ -228,6 +228,9 @@ section.tight { padding: clamp(3rem, 6vw, 5rem) 0; }
   position: relative;
 }
 .nav-links a:hover { color: var(--forest); }
+/* .nav-links a outranks .btn-primary, which left the Download label dark on dark green. */
+.nav-links a.btn-primary,
+.nav-links a.btn-primary:hover { color: var(--cream); }
 .nav-links a[aria-current="page"]::after {
   content: "";
   position: absolute;
